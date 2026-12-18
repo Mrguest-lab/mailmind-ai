@@ -428,7 +428,7 @@ test("every demo page loads, and nothing real can be changed from it", async () 
   await assert.rejects(api("POST", "/recipients", { channel: "whatsapp", label: "x", address: "+919876543210" }, c), /demo/);
   await assert.rejects(api("PUT", "/config", { key: "GEMINI_API_KEY", value: "x" }, c), /demo/);
   const { emails } = await api("GET", "/emails", {}, c);
-  assert.match((await api("GET", `/emails/${emails[0].id}`, {}, c)).body, /final design/);
+  assert.match((await api("GET", `/emails/${emails.find((e: Email) => e.subject === "Pending project approval").id}`, {}, c)).body, /final design/);
 });
 
 test("disconnecting forgets the tokens; purging removes the emails too", async () => {
@@ -485,4 +485,13 @@ test("without any AI key emails are not put off, so they start as soon as a key 
   assert.deepEqual([before.synced, before.analyzed, before.error], [1, 0, "No AI key is configured"]);
   await saveConfig(db, "GEMINI_API_KEY", "gem-key");
   assert.equal(((await runTick(db, "test", APP)) as CronRun).analyzed, 1);
+});
+
+test("at any hour, no sample email arrives after its own deadline", async () => {
+  for (let h = 0; h < 24; h += 3) {
+    const demo = await createDemo(new Date(Date.UTC(2026, 11, 18, h, 15)));
+    for (const e of await demo.db.select<Email>("emails")) {
+      if (e.deadline_at && e.deadline_has_time) assert.ok(e.received_at < e.deadline_at, `${e.subject} at ${h}:15 UTC`);
+    }
+  }
 });

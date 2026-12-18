@@ -101,17 +101,19 @@ export async function createDemo(now = new Date()): Promise<{ db: MemoryDb; user
 
   for (const [i, s] of SAMPLES.entries()) {
     const due = s.due ? atClock(now, s.due.clock ?? "00:00", TZ, s.due.day).toISOString() : null;
+    // "Today by 5 PM" must have arrived before 5 PM, also for someone who opens the demo in the evening.
+    const received = new Date(Math.min(+now - s.ago * HOUR, s.due?.clock ? Date.parse(due!) - 4 * HOUR : Infinity)).toISOString();
     const email = await db.insert<Email>("emails", {
       user_id: user.id, account_id: box[s.box], provider_message_id: `demo-${i}`, thread_id: `demo-${i}`, from_name: s.from[0], from_email: s.from[1],
-      subject: s.subject, snippet: s.body.replace(/\s+/g, " ").slice(0, 160), received_at: at(s.ago), is_unread: s.unread ?? false, web_link: link(s.box),
+      subject: s.subject, snippet: s.body.replace(/\s+/g, " ").slice(0, 160), received_at: received, is_unread: s.unread ?? false, web_link: link(s.box),
       analysis_status: "done", priority: s.priority, categories: s.categories ?? [], summary: s.summary, suggested_action: s.action ?? null,
       deadline_at: due, deadline_has_time: Boolean(s.due?.clock), deadline_inferred: s.due?.inferred ?? false, deadline_quote: s.due?.quote ?? null,
-      amount: s.amount ?? null, needs_reply: s.reply ?? false, ai_provider: "sample", analyzed_at: at(s.ago),
+      amount: s.amount ?? null, needs_reply: s.reply ?? false, ai_provider: "sample", analyzed_at: received,
     });
     if (!s.task) continue;
     const task = await db.insert<Task>("tasks", {
       user_id: user.id, email_id: email.id, title: s.task, category: s.categories?.[0] ?? null, priority: s.priority, due_at: due,
-      due_has_time: Boolean(s.due?.clock), due_inferred: s.due?.inferred ?? false, source: "ai", created_at: at(s.ago),
+      due_has_time: Boolean(s.due?.clock), due_inferred: s.due?.inferred ?? false, source: "ai", created_at: received,
     });
     if (s.priority === "high") {
       await db.insert("reminders", {
@@ -142,10 +144,14 @@ export async function createDemo(now = new Date()): Promise<{ db: MemoryDb; user
     user_id: user.id, channel: "whatsapp", label: "My phone", address: "+910000000000", status: "verified", is_default: true,
     consent_at: at(200), last_inbound_at: at(2),
   });
-  for (const [h, kind, title] of [[2, "urgent", "Pending project approval"], [4, "morning_digest", "Morning email summary"], [28, "morning_digest", "Morning email summary"]] as const) {
+  const eight = +atClock(now, "08:00", TZ);
+  const morning = eight < +now ? eight : eight - DAY;
+  const sent = [[+now - 2 * HOUR, "urgent", "Pending project approval"], [morning, "morning_digest", "Morning email summary"], [morning - DAY, "morning_digest", "Morning email summary"]] as const;
+  for (const [i, [ms, kind, title]] of sent.entries()) {
+    const time = new Date(ms).toISOString();
     await db.insert("notifications", {
       user_id: user.id, recipient_id: phone.id, channel: "whatsapp", recipient_label: "My phone (+91 ••••• 0000)", kind, title,
-      payload: { text: "Sample message", template: "reminder", params: [] }, status: "simulated", attempts: 1, dedupe_key: `demo-n:${h}`, created_at: at(h), sent_at: at(h),
+      payload: { text: "Sample message", template: "reminder", params: [] }, status: "simulated", attempts: 1, dedupe_key: `demo-n:${i}`, created_at: time, sent_at: time,
     });
   }
   for (let i = 0; i < 6; i++) {

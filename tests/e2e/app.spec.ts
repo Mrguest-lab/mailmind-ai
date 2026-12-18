@@ -30,6 +30,7 @@ test("server routes refuse strangers", async ({ request }) => {
 for (const theme of ["dark", "light"]) {
   test(`every page works (${theme})`, async ({ page }, info) => {
     const problems: string[] = [];
+    const titles = new Set<string>();
     page.on("pageerror", (e) => problems.push(e.message));
     page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
     await openDemo(page);
@@ -38,11 +39,13 @@ for (const theme of ["dark", "light"]) {
       await page.goto(`/${p}`);
       await expect(page.locator("h1")).toBeVisible();
       await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
+      titles.add(await page.title());
       await page.waitForTimeout(700); // Lets the entry animation and charts settle for the picture.
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `${p} is wider than the screen`).toBeLessThanOrEqual(0);
       await page.screenshot({ path: `screenshots/${info.project.name}-${theme}-${p}.png`, fullPage: true });
     }
+    expect(titles.size, "every page has its own title").toBe(PAGES.length);
     expect(problems).toEqual([]);
   });
 }
