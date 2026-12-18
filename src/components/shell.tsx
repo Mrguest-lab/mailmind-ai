@@ -6,7 +6,7 @@ import {
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
@@ -58,6 +58,7 @@ function MailboxPicker() {
 }
 
 function SyncButton() {
+  const { accounts } = useMailbox();
   const { mutate } = useSWRConfig();
   const { busy, run } = useAction();
   const sync = () => run("sync", async () => {
@@ -65,6 +66,15 @@ function SyncButton() {
     if (r.problems.length) toast.warning(r.problems.join(" "), { duration: 8000 });
     else toast.success(`${r.added} new email${r.added === 1 ? "" : "s"}, ${r.analyzed} analysed.`);
     await mutate(() => true);
+  });
+  // A mailbox just connected has never been read: do that at once instead of waiting for the scheduler.
+  const started = useRef(false);
+  const first = accounts.some((a) => a.status === "active" && a.sync_enabled && !a.last_synced_at && !a.last_sync_error);
+  useEffect(() => {
+    if (!first || started.current) return;
+    started.current = true;
+    toast.info("Reading your last 7 days of email. This can take a minute.");
+    void sync();
   });
   return <Button variant="outline" busy={busy === "sync"} onClick={sync} aria-label="Sync now">{busy !== "sync" && <RefreshCw />}<span className="hidden sm:inline">Sync now</span></Button>;
 }

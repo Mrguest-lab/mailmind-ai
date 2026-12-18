@@ -77,13 +77,22 @@ export async function connectMailbox(db: Db, userId: string, p: Profile, t: Toke
   }, "user_id,provider,provider_account_id");
 }
 
+/** Opens a stored token. If ENCRYPTION_KEY was changed since, only connecting again helps, so say that. */
+function openToken(a: MailAccount, kind: "access" | "refresh"): string {
+  try {
+    return decrypt(a[`${kind}_token_enc`]!, tokenContext(a, kind));
+  } catch {
+    throw new UserError(`The saved access to ${a.email} cannot be opened any more (ENCRYPTION_KEY was changed). Please connect it again.`, 409);
+  }
+}
+
 async function accessToken(db: Db, a: MailAccount): Promise<string> {
   if (a.status !== "active" || !a.refresh_token_enc) throw new UserError(`Please reconnect ${a.email}.`, 409);
   if (a.access_token_enc && a.token_expires_at && Date.parse(a.token_expires_at) > Date.now() + 120_000) {
-    return decrypt(a.access_token_enc, tokenContext(a, "access"));
+    return openToken(a, "access");
   }
   try {
-    const t = await refreshTokens(a.provider, decrypt(a.refresh_token_enc, tokenContext(a, "refresh")));
+    const t = await refreshTokens(a.provider, openToken(a, "refresh"));
     await db.update("mail_accounts", [["id", "eq", a.id]], {
       access_token_enc: encrypt(t.accessToken, tokenContext(a, "access")),
       token_expires_at: t.expiresAt.toISOString(),

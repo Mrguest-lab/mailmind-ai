@@ -3,6 +3,15 @@ import type { Db, Filter, Query, Row } from "./types.ts";
 const PAGE = 1000; // Supabase returns at most 1000 rows per request by default.
 
 const quote = (v: unknown) => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+/** The database said no. */
+export class DbError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 const likeEscape = (v: string) => v.replace(/[\\%_*]/g, " ");
 
 function condition([, op, value]: Filter, quoted: boolean): string {
@@ -55,7 +64,7 @@ export class PostgrestDb implements Db {
     });
     if (!res.ok) {
       const detail = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
-      throw new Error(`Database error ${res.status} on ${table}: ${detail.code ?? ""} ${detail.message ?? ""}`.trim());
+      throw new DbError(`Database error ${res.status} on ${table}: ${detail.code ?? ""} ${detail.message ?? ""}`.trim(), res.status);
     }
     return res;
   }

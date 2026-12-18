@@ -12,7 +12,7 @@ const POINTS = [
   [LockKeyhole, "Read-only and private", "It cannot send or delete mail, and email text is never stored."],
 ] as const;
 
-export function Landing({ google, microsoft, demo, missing }: { google: boolean; microsoft: boolean; demo: boolean; missing: string[] }) {
+export function Landing({ google, microsoft, demo, problems }: { google: boolean; microsoft: boolean; demo: boolean; problems: string[] }) {
   const { busy, run } = useAction();
   useNotice();
   const option = (ready: boolean, provider: string, logo: React.ReactNode, label: string) =>
@@ -44,11 +44,11 @@ export function Landing({ google, microsoft, demo, missing }: { google: boolean;
             {option(google, "gmail", <GoogleLogo />, "Continue with Google")}
             {option(microsoft, "outlook", <MicrosoftLogo />, "Continue with Outlook")}
           </div>
-          {missing.length > 0 && (
+          {problems.length > 0 && (
             <div className="mt-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
               <p className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4" />Setup is not finished</p>
-              <p className="mt-1 text-muted">The app owner still has to add these on the hosting page:</p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 font-mono text-xs break-words">{missing.map((m) => <li key={m}>{m}</li>)}</ul>
+              <p className="mt-1 text-muted">Missing or not working yet. The app owner sets these on the hosting page:</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 font-mono text-xs break-words">{problems.map((m) => <li key={m}>{m}</li>)}</ul>
             </div>
           )}
           {demo && (

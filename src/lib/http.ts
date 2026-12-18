@@ -48,6 +48,22 @@ export async function requestJson<T>(service: string, url: string, init: Request
   return body as T;
 }
 
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Reads, waiting and trying again when the provider is busy. Only for reading: a send must never be repeated. */
+export async function readJson<T>(service: string, url: string, headers: Record<string, string>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await requestJson<T>(service, url, { headers });
+    } catch (e) {
+      // Gmail reports its rate limit as 403. A timeout (status 0) has already used up the time there is.
+      const busy = e instanceof ServiceError && e.status !== 0 && (e.transient || (e.status === 403 && /quota|rate limit/i.test(e.message)));
+      if (!busy || attempt >= 3) throw e;
+      await wait(400 * 2 ** attempt * (1 + Math.random() / 2));
+    }
+  }
+}
+
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : "Unknown error").slice(0, 300);
 
 /** Run `fn` over items, at most `size` at a time, keeping order. */

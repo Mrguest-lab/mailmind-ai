@@ -1,4 +1,4 @@
-import { requestJson, ServiceError } from "../http.ts";
+import { readJson, ServiceError } from "../http.ts";
 import type { MailClient, MailMessage, SentMessage } from "./client.ts";
 import { tidy } from "./text.ts";
 
@@ -25,7 +25,7 @@ export function outlookClient(token: string): MailClient {
     const out: GraphMessage[] = [];
     let url: string | undefined = `${API}${path}?${new URLSearchParams(params)}`;
     while (url && out.length < max) {
-      const page: { value: GraphMessage[]; "@odata.nextLink"?: string } = await requestJson("Outlook", url, { headers });
+      const page: { value: GraphMessage[]; "@odata.nextLink"?: string } = await readJson("Outlook", url, headers);
       out.push(...page.value);
       url = page["@odata.nextLink"];
       if (url && !url.startsWith("https://graph.microsoft.com/")) throw new ServiceError("Outlook", 502, "bad_link", "unexpected page link");
@@ -70,7 +70,7 @@ export function outlookClient(token: string): MailClient {
     },
 
     async body(id) {
-      const m = await requestJson<GraphMessage>("Outlook", `${API}/messages/${encodeURIComponent(id)}?$select=body,bodyPreview`, { headers });
+      const m = await readJson<GraphMessage>("Outlook", `${API}/messages/${encodeURIComponent(id)}?$select=body,bodyPreview`, headers);
       return tidy(m.body?.content ?? m.bodyPreview ?? "");
     },
   };

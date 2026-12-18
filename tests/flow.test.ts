@@ -448,3 +448,41 @@ test("the sync frequency shown is the measured one", async () => {
   for (const m of [0, 5, 10, 70]) await db.insert("cron_runs", { source: "t", started_at: new Date(Date.now() - m * MINUTE).toISOString() });
   assert.equal((await measuredFrequency(db)).minutes, 5);
 });
+
+test("a busy mailbox is read again after a pause; real refusals are not repeated", async () => {
+  const box = await newMailbox(db, user);
+  const answer = gmailRoute([gmailMessage("m1", "a@x.example", "Hi", "Hello", new Date(Date.now() - MINUTE))]);
+  let busy = 2;
+  const quota = () => Response.json({ error: { code: 403, message: "Quota exceeded for quota metric 'Queries'" } }, { status: 403 });
+  mockFetch((c) => (c.url.includes("/messages/m1") && busy-- > 0 ? quota() : undefined), answer);
+  assert.equal(await syncAccount(db, box), 1);
+
+  const calls = mockFetch(() => Response.json({ error: { code: 403, message: "Gmail API has not been used in project 1 before or it is disabled" } }, { status: 403 }));
+  await assert.rejects(syncAccount(db, box), /disabled/);
+  assert.equal(calls.length, 2, "one list for the inbox and one for sent mail, neither repeated");
+  assert.match((await all<MailAccount>("mail_accounts"))[0].last_sync_error!, /disabled/);
+});
+
+test("a changed ENCRYPTION_KEY is explained, and connecting again repairs it", async () => {
+  const box = await newMailbox(db, user);
+  const old = process.env.ENCRYPTION_KEY;
+  process.env.ENCRYPTION_KEY = Buffer.alloc(32, 9).toString("base64");
+  try {
+    mockFetch(gmailRoute([]));
+    await assert.rejects(syncAccount(db, box), /ENCRYPTION_KEY was changed\)\. Please connect it again/);
+    assert.equal(await syncAccount(db, await newMailbox(db, user)), 0);
+    assert.equal((await all("mail_accounts")).length, 1);
+  } finally {
+    process.env.ENCRYPTION_KEY = old;
+  }
+});
+
+test("without any AI key emails are not put off, so they start as soon as a key is saved", async () => {
+  await newMailbox(db, user);
+  await saveConfig(db, "GEMINI_API_KEY", "");
+  mockFetch(gmailRoute([gmailMessage("m1", "a@x.example", "Hi", "Hello", new Date(Date.now() - MINUTE))]), geminiRoute(() => APPROVAL));
+  const before = (await runTick(db, "test", APP)) as CronRun;
+  assert.deepEqual([before.synced, before.analyzed, before.error], [1, 0, "No AI key is configured"]);
+  await saveConfig(db, "GEMINI_API_KEY", "gem-key");
+  assert.equal(((await runTick(db, "test", APP)) as CronRun).analyzed, 1);
+});

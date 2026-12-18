@@ -1,4 +1,4 @@
-import { pool, requestJson, ServiceError } from "../http.ts";
+import { pool, readJson, ServiceError } from "../http.ts";
 import type { MailClient, MailMessage, SentMessage } from "./client.ts";
 import { decodeEntities, htmlToText, parseAddress, tidy } from "./text.ts";
 
@@ -38,7 +38,7 @@ export function gmailBody(payload: Part | undefined): string {
 }
 
 export function gmailClient(token: string, accountEmail: string): MailClient {
-  const get = <T>(path: string) => requestJson<T>("Gmail", `${API}${path}`, { headers: { authorization: `Bearer ${token}` } });
+  const get = <T>(path: string) => readJson<T>("Gmail", `${API}${path}`, { authorization: `Bearer ${token}` });
 
   async function listIds(q: string, max: number): Promise<string[]> {
     const ids: string[] = [];
@@ -68,7 +68,7 @@ export function gmailClient(token: string, accountEmail: string): MailClient {
     async listNew(since, max, known) {
       const ids = await listIds(`in:inbox after:${Math.floor(since.getTime() / 1000)}`, max);
       const fresh = ids.filter((id) => !known.has(id));
-      const rows = await pool(fresh, 8, (id) =>
+      const rows = await pool(fresh, 5, (id) =>
         read(id, "format=metadata&metadataHeaders=From&metadataHeaders=Subject"));
       return rows.filter((m): m is GmailMessage => m !== null).map((m): MailMessage => {
         const header = (n: string) => m.payload?.headers?.find((h) => h.name.toLowerCase() === n)?.value ?? "";
@@ -95,7 +95,7 @@ export function gmailClient(token: string, accountEmail: string): MailClient {
 
     async listSent(since) {
       const ids = await listIds(`in:sent after:${Math.floor(since.getTime() / 1000)}`, 100);
-      const rows = await pool(ids, 8, (id) => read(id, "format=minimal"));
+      const rows = await pool(ids, 5, (id) => read(id, "format=minimal"));
       return rows.filter((m): m is GmailMessage => m !== null)
         .map((m): SentMessage => ({ threadId: m.threadId, sentAt: new Date(Number(m.internalDate)) }));
     },

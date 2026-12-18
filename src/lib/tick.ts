@@ -28,6 +28,8 @@ export async function analyzePending(db: Db, config: Config, deadline: number, l
   const waiting = await db.select<Email>("emails", {
     where, or: [["next_analysis_at", "is", null], ["next_analysis_at", "lte", now.toISOString()]], order: [["received_at", "desc"]], limit,
   });
+  // Without a key there is nothing to try, and the emails must not be made to wait for it later.
+  if (waiting.length && !config.GEMINI_API_KEY && !config.GROQ_API_KEY) return { done: 0, problem: "No AI key is configured" };
   const accounts = new Map<string, MailAccount | null>();
   const settings = new Map<string, Settings>();
   let done = 0;
