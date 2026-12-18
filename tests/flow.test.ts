@@ -463,13 +463,13 @@ test("a busy mailbox is read again after a pause; real refusals are not repeated
   assert.match((await all<MailAccount>("mail_accounts"))[0].last_sync_error!, /disabled/);
 });
 
-test("a changed ENCRYPTION_KEY is explained, and connecting again repairs it", async () => {
+test("a changed encryption key is explained, and connecting again repairs it", async () => {
   const box = await newMailbox(db, user);
   const old = process.env.ENCRYPTION_KEY;
   process.env.ENCRYPTION_KEY = Buffer.alloc(32, 9).toString("base64");
   try {
     mockFetch(gmailRoute([]));
-    await assert.rejects(syncAccount(db, box), /ENCRYPTION_KEY was changed\)\. Please connect it again/);
+    await assert.rejects(syncAccount(db, box), /the encryption key was changed\)\. Please connect it again/);
     assert.equal(await syncAccount(db, await newMailbox(db, user)), 0);
     assert.equal((await all("mail_accounts")).length, 1);
   } finally {

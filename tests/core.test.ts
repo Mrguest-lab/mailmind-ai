@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { checkAnalysis } from "../src/lib/ai/analyze.ts";
-import { decrypt, encrypt, validHubSignature } from "../src/lib/crypto.ts";
+import { decrypt, encrypt, encryptionReady, validHubSignature } from "../src/lib/crypto.ts";
 import { gmailBody } from "../src/lib/mail/gmail.ts";
 import { htmlToText, parseAddress } from "../src/lib/mail/text.ts";
 import { normalPhone } from "../src/lib/notify/recipients.ts";
@@ -20,6 +20,30 @@ test("encryption round-trips, and rejects tampering or another row's value", () 
   assert.ok(!e.includes("refresh-token"));
   assert.throws(() => decrypt(e, "row-b"));
   assert.throws(() => decrypt(e.slice(0, -2) + (e.endsWith("AA") ? "BB" : "AA"), "row-a"));
+});
+
+test("without a usable ENCRYPTION_KEY the key comes from the Supabase secret key, and never from a public or short one", () => {
+  const { ENCRYPTION_KEY: own, SUPABASE_SERVICE_ROLE_KEY: service } = process.env;
+  const withOwn = encrypt("token", "row");
+  try {
+    for (const unusable of ["", "too short"]) {
+      process.env.ENCRYPTION_KEY = unusable;
+      process.env.SUPABASE_SERVICE_ROLE_KEY = `sb_secret_${"a".repeat(31)}`;
+      const e = encrypt("token", "row");
+      assert.equal(decrypt(e, "row"), "token");
+      assert.throws(() => decrypt(withOwn, "row"));
+      process.env.SUPABASE_SERVICE_ROLE_KEY = `sb_secret_${"b".repeat(31)}`;
+      assert.throws(() => decrypt(e, "row"));
+      for (const bad of ["", "short", `sb_publishable_${"a".repeat(31)}`]) {
+        process.env.SUPABASE_SERVICE_ROLE_KEY = bad;
+        assert.equal(encryptionReady(), false);
+      }
+    }
+  } finally {
+    process.env.ENCRYPTION_KEY = own;
+    if (service === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = service;
+  }
 });
 
 test("webhook signatures", () => {

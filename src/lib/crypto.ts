@@ -1,11 +1,16 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
-/** ENCRYPTION_KEY must be 32 bytes, as base64 or as 64 hex characters. */
+/**
+ * ENCRYPTION_KEY when it holds 32 bytes (base64 or 64 hex characters). Otherwise a key derived from the Supabase secret key,
+ * which is random, is never stored in the database, and is there already. Changing whichever is in use means connecting mailboxes again.
+ */
 function key(): Buffer {
   const raw = (process.env.ENCRYPTION_KEY ?? "").trim();
-  const buf = /^[0-9a-f]{64}$/i.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
-  if (buf.length !== 32) throw new Error("ENCRYPTION_KEY must be 32 bytes (base64 or 64 hex characters)");
-  return buf;
+  const own = /^[0-9a-f]{64}$/i.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
+  if (own.length === 32) return own;
+  const secret = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  if (secret.length < 32 || secret.startsWith("sb_publishable_")) throw new Error("There is no encryption key: set SUPABASE_SERVICE_ROLE_KEY or ENCRYPTION_KEY");
+  return Buffer.from(hkdfSync("sha256", secret, "", "mailmind:encryption", 32));
 }
 
 export function encryptionReady(): boolean {
@@ -39,7 +44,7 @@ export const sha256url = (s: string) => createHash("sha256").update(s).digest("b
 export const randomToken = (bytes = 32) => randomBytes(bytes).toString("base64url");
 export const sixDigitCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
 
-/** Stable secrets derived from ENCRYPTION_KEY, so webhooks need no extra configuration. */
+/** Stable secrets derived from the encryption key, so webhooks need no extra configuration. */
 export const derivedSecret = (purpose: string) => createHmac("sha256", key()).update(`mailmind:${purpose}`).digest("hex").slice(0, 48);
 
 export function safeEqual(a: string, b: string): boolean {

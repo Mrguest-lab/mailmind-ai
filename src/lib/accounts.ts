@@ -77,12 +77,12 @@ export async function connectMailbox(db: Db, userId: string, p: Profile, t: Toke
   }, "user_id,provider,provider_account_id");
 }
 
-/** Opens a stored token. If ENCRYPTION_KEY was changed since, only connecting again helps, so say that. */
+/** Opens a stored token. If the encryption key was changed since, only connecting again helps, so say that. */
 function openToken(a: MailAccount, kind: "access" | "refresh"): string {
   try {
     return decrypt(a[`${kind}_token_enc`]!, tokenContext(a, kind));
   } catch {
-    throw new UserError(`The saved access to ${a.email} cannot be opened any more (ENCRYPTION_KEY was changed). Please connect it again.`, 409);
+    throw new UserError(`The saved access to ${a.email} cannot be opened any more (the encryption key was changed). Please connect it again.`, 409);
   }
 }
 

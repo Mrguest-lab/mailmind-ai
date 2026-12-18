@@ -74,7 +74,7 @@ export async function loadConfig(database: Db): Promise<Config> {
       try {
         out[k] = decrypt(enc, `config:${k}`);
       } catch {
-        out[k] = ""; // Saved with a different ENCRYPTION_KEY: treat as missing so the page asks for it again.
+        out[k] = ""; // Saved with a different encryption key: treat as missing so the page asks for it again.
       }
     }
   }

@@ -1,5 +1,4 @@
 import { coreReady, env, googleReady, liveDb, microsoftReady } from "./config.ts";
-import { encryptionReady } from "./crypto.ts";
 import { DbError } from "./db/postgrest.ts";
 
 let databaseWorks = false;
@@ -12,7 +11,6 @@ export async function setupProblems(): Promise<string[]> {
   return [
     !url && "SUPABASE_URL",
     !key && "SUPABASE_SERVICE_ROLE_KEY",
-    !encryptionReady() && (env("ENCRYPTION_KEY") ? "ENCRYPTION_KEY: not a 32-byte key, please make a new one" : "ENCRYPTION_KEY"),
     !env("ALLOWED_EMAILS") && "ALLOWED_EMAILS",
     !googleReady() && !microsoftReady() && "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET",
     url && key && (await databaseProblem(key)),

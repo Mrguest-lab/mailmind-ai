@@ -124,8 +124,8 @@ export default function ApiSettingsPage() {
           {line("MICROSOFT_CLIENT_SECRET", "Microsoft client secret", false, true)}
           {line("SUPABASE_URL", "Supabase URL", false)}
           {line("SUPABASE_SERVICE_ROLE_KEY", "Supabase server key", false)}
-          {line("ENCRYPTION_KEY", "Encryption key", false)}
-          {line("CRON_SECRET", "Cron secret", false)}
+          {line("ENCRYPTION_KEY", "Encryption key", false, true)}
+          {line("CRON_SECRET", "Cron secret", false, true)}
           {line("ALLOWED_EMAILS", "Who may sign in", false)}
         </Section>
       </div>

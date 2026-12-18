@@ -20,15 +20,15 @@ You need free accounts on Vercel, Supabase, Google Cloud and Google AI Studio. F
 2. SQL Editor → paste all of [`supabase/schema.sql`](supabase/schema.sql) → Run.
 3. Project Settings → API Keys: note the project URL and the **secret** key.
 
-### 2. Your encryption key
+### 2. Encryption key (optional)
 
-In PowerShell, run this and use the result for `ENCRYPTION_KEY`.
+Saved mailbox access and API keys are encrypted. Without `ENCRYPTION_KEY`, MailMind derives the key from the Supabase secret key, so there is nothing to do. For a key that is independent of Supabase, run this in PowerShell and set the result as `ENCRYPTION_KEY` before connecting a mailbox.
 
 ```powershell
 $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 ```
 
-Keep `ENCRYPTION_KEY` safe. If it changes, every mailbox must be reconnected and keys saved in the app entered again.
+If you change the key in use (`ENCRYPTION_KEY`, or else the Supabase secret key), every mailbox must be reconnected and keys saved in the app entered again.
 
 ### 3. Google (for Gmail)
 
