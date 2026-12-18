@@ -1,0 +1,71 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create the database from schema.sql, twice, as Supabase would
+        run: |
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -c "create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; grant usage on schema public to anon, service_role"
+          for i in 1 2; do psql -v ON_ERROR_STOP=1 -q -h localhost -U postgres -f supabase/schema.sql; done
+          docker run -d --network host --name rest -e PGRST_DB_URI=postgres://postgres:postgres@localhost/postgres -e PGRST_DB_ANON_ROLE=service_role -e PGRST_DB_MAX_ROWS=1000 -e PGRST_SERVER_PORT=3001 postgrest/postgrest:v13.0.4
+          docker run -d --network host --name public-rest -e PGRST_DB_URI=postgres://postgres:postgres@localhost/postgres -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_PORT=3002 postgrest/postgrest:v13.0.4
+          for port in 3001 3002; do timeout 30 bash -c "until curl -s -o /dev/null localhost:$port/; do sleep 0.5; done"; done
+      - name: The public browser key can read nothing
+        run: |
+          for t in users mail_accounts emails app_config notifications; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "localhost:3002/$t")
+            echo "$t $code"; [ "$code" = 401 ] || [ "$code" = 403 ] || exit 1
+          done
+      - name: Logic tests, also against real Postgres
+        run: npm test
+        env:
+          TEST_POSTGREST_URL: http://localhost:3001
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: |
+            screenshots/
+            test-results/
+            package-lock.json
+          retention-days: 7
