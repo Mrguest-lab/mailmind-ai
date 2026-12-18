@@ -34,7 +34,8 @@ jobs:
           for i in 1 2; do psql -v ON_ERROR_STOP=1 -q -h localhost -U postgres -f supabase/schema.sql; done
           docker run -d --network host --name rest -e PGRST_DB_URI=postgres://postgres:postgres@localhost/postgres -e PGRST_DB_ANON_ROLE=service_role -e PGRST_DB_MAX_ROWS=1000 -e PGRST_SERVER_PORT=3001 postgrest/postgrest:v13.0.4
           docker run -d --network host --name public-rest -e PGRST_DB_URI=postgres://postgres:postgres@localhost/postgres -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_PORT=3002 postgrest/postgrest:v13.0.4
-          for port in 3001 3002; do timeout 30 bash -c "until curl -s -o /dev/null localhost:$port/; do sleep 0.5; done"; done
+          # It answers 503 until it has read the tables, so wait for a real answer, not just an open port.
+          for port in 3001 3002; do timeout 60 bash -c "until c=\$(curl -s -o /dev/null -w '%{http_code}' localhost:$port/users); [ \"\$c\" != 000 ] && [ \"\$c\" != 503 ]; do sleep 0.5; done"; done
       - name: The public browser key can read nothing
         run: |
           for t in users mail_accounts emails app_config notifications; do

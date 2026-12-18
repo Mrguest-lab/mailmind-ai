@@ -25,7 +25,10 @@ export default function AssistantPage() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [messages]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a Promise here, which React would take for a cleanup function.
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [messages]);
 
   async function ask(question: string) {
     const text = question.trim();
