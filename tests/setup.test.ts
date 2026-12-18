@@ -5,8 +5,8 @@ import { setupProblems } from "../src/lib/setup.ts";
 
 test("setup problems are named, wrong values are recognised, and no value is shown", async () => {
   mockFetch();
-  for (const k of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET"]) delete process.env[k];
-  assert.deepEqual(await setupProblems(), ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET"]);
+  for (const k of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) delete process.env[k];
+  assert.deepEqual(await setupProblems(), ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
 
   process.env.SUPABASE_URL = "https://db.example";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_publishable_abc";

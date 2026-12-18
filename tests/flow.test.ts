@@ -6,7 +6,7 @@ import { answer, keywords } from "../src/lib/ai/assistant.ts";
 import { askJson } from "../src/lib/ai/client.ts";
 import { handleApi } from "../src/lib/api.ts";
 import type { ApiContext } from "../src/lib/api.ts";
-import { loadConfig, saveConfig } from "../src/lib/config.ts";
+import { configStatus, cronAllowed, loadConfig, saveConfig } from "../src/lib/config.ts";
 import { sha256 } from "../src/lib/crypto.ts";
 import { createDemo } from "../src/lib/demo.ts";
 import type { MemoryDb } from "../src/lib/db/memory.ts";
@@ -493,5 +493,29 @@ test("at any hour, no sample email arrives after its own deadline", async () => 
     for (const e of await demo.db.select<Email>("emails")) {
       if (e.deadline_at && e.deadline_has_time) assert.ok(e.received_at < e.deadline_at, `${e.subject} at ${h}:15 UTC`);
     }
+  }
+});
+
+test("the scheduler is let in only with its own secret", async () => {
+  const made = "a".repeat(64);
+  const asks = (header: string | null) => cronAllowed(() => db, header);
+  const env = { SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET: process.env.CRON_SECRET };
+  Object.assign(process.env, { SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "sb_secret_x" });
+  delete process.env.CRON_SECRET;
+  try {
+    assert.equal(await asks(`Bearer ${made}`), false, "nothing is set up yet");
+    assert.equal((await configStatus(db)).CRON_SECRET, "missing");
+    await db.insert("app_config", { key: "CRON_SECRET_SHA256", value_enc: sha256(made) });
+    assert.equal(await asks(`Bearer ${made}`), true);
+    for (const wrong of [null, "", "Bearer ", "Bearer short", made, `Bearer ${"b".repeat(64)}`, `Bearer ${sha256(made)}`]) assert.equal(await asks(wrong), false, String(wrong));
+    assert.equal((await configStatus(db)).CRON_SECRET, "saved");
+    await loadConfig(db);
+
+    process.env.CRON_SECRET = "from-the-hosting-page";
+    assert.equal(await asks("Bearer from-the-hosting-page"), true);
+    process.env.CRON_SECRET = "short";
+    assert.equal(await asks("Bearer short"), false);
+  } finally {
+    for (const [k, v] of Object.entries(env)) v === undefined ? delete process.env[k] : (process.env[k] = v);
   }
 });

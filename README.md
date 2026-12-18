@@ -20,9 +20,9 @@ You need free accounts on Vercel, Supabase, Google Cloud and Google AI Studio. F
 2. SQL Editor → paste all of [`supabase/schema.sql`](supabase/schema.sql) → Run.
 3. Project Settings → API Keys: note the project URL and the **secret** key.
 
-### 2. Two secrets of your own
+### 2. Your encryption key
 
-In PowerShell, run this twice. Use the first result for `ENCRYPTION_KEY` and the second for `CRON_SECRET`.
+In PowerShell, run this and use the result for `ENCRYPTION_KEY`.
 
 ```powershell
 $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
@@ -54,7 +54,7 @@ On **API Settings**, the owner adds the keys for Gemini, Groq, WhatsApp and Tele
 
 ### 7. Scheduler
 
-Put your address and `CRON_SECRET` into [`supabase/cron.sql`](supabase/cron.sql) and run it in the SQL Editor. MailMind then works every 5 minutes with your browser closed. Without this step, Vercel's free plan runs it only **once a day**. Connected Accounts shows the frequency actually measured.
+Put your address into [`supabase/cron.sql`](supabase/cron.sql) and run it in the SQL Editor. It makes its own secret, so there is nothing to copy. MailMind then works every 5 minutes with your browser closed. Without this step, Vercel's free plan runs it only **once a day**, and only if you set `CRON_SECRET`. Connected Accounts shows the frequency actually measured.
 
 ### 8. WhatsApp
 

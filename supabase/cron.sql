@@ -1,13 +1,21 @@
 -- Runs MailMind every 5 minutes, even when your browser is closed (free on Supabase).
--- Replace the two placeholders below, then run in Supabase → SQL Editor.
--- The secret is kept in Supabase Vault, not in the job text.
+-- Put your app's address below, then run in Supabase → SQL Editor. Running it again is safe.
+-- The secret is made here, stays in Supabase Vault, and the app only gets its SHA-256: there is nothing to copy.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
-delete from vault.secrets where name in ('mailmind_url', 'mailmind_cron_secret');
-select vault.create_secret('https://YOUR-APP.vercel.app', 'mailmind_url');
-select vault.create_secret('YOUR_CRON_SECRET', 'mailmind_cron_secret');
+do $$
+declare
+  secret text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  delete from vault.secrets where name in ('mailmind_url', 'mailmind_cron_secret');
+  perform vault.create_secret('https://YOUR-APP.vercel.app', 'mailmind_url');
+  perform vault.create_secret(secret, 'mailmind_cron_secret');
+  insert into public.app_config (key, value_enc)
+  values ('CRON_SECRET_SHA256', encode(sha256(convert_to(secret, 'UTF8')), 'hex'))
+  on conflict (key) do update set value_enc = excluded.value_enc, updated_at = now();
+end $$;
 
 select cron.schedule('mailmind-tick', '*/5 * * * *', $$
   select net.http_post(

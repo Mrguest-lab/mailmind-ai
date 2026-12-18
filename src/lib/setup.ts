@@ -9,17 +9,14 @@ export async function setupProblems(): Promise<string[]> {
   if (coreReady() && databaseWorks) return [];
   const url = env("SUPABASE_URL");
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
-  const out = [
+  return [
     !url && "SUPABASE_URL",
     !key && "SUPABASE_SERVICE_ROLE_KEY",
     !encryptionReady() && (env("ENCRYPTION_KEY") ? "ENCRYPTION_KEY: not a 32-byte key, please make a new one" : "ENCRYPTION_KEY"),
     !env("ALLOWED_EMAILS") && "ALLOWED_EMAILS",
-    !env("CRON_SECRET") && "CRON_SECRET",
     !googleReady() && !microsoftReady() && "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET",
     url && key && (await databaseProblem(key)),
   ].filter((x): x is string => Boolean(x));
-  // The scheduler's secret can follow later; nothing else may be missing once people can sign in.
-  return coreReady() ? out.filter((x) => x !== "CRON_SECRET") : out;
 }
 
 async function databaseProblem(key: string): Promise<string | null> {
